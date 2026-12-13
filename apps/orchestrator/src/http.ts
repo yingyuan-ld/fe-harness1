@@ -10,10 +10,9 @@ import {
   Live,
   presentConversation,
   readConversation,
-  removeConversation,
 } from "./conversations.js";
 import { cancelCoding, passPreview, runImplement, runRevise } from "./implement.js";
-import { stopPreview } from "./preview.js";
+import { discardConversation, recover } from "./lifecycle.js";
 import { isFrozenCard } from "./card.js";
 import type { MergeGateway } from "./publish.js";
 import { RegisterError, registerProject, updateProject } from "./registry.js";
@@ -42,6 +41,7 @@ export function startServer(
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
+      if (agent) void recover(store, live, agent, previewHost).catch((err: unknown) => console.error(err));
       const address = server.address();
       const actual = typeof address === "object" && address ? address.port : port;
       resolve({ server, port: actual });
@@ -183,15 +183,14 @@ async function handleConversation(
     return true;
   }
 
-  /** GET /api/conversations/:id：读取一条对话和它的全部消息。DELETE：删除这条对话及其消息、运行记录。 */
+  /** GET /api/conversations/:id：读取一条对话和它的全部消息。DELETE：停掉本机进程和工作副本，再删本地记录。 */
   const one = /^\/api\/conversations\/([^/]+)\/?$/.exec(pathname);
   if (one && method === "GET") {
     send(res, 200, readConversation(store, one[1]));
     return true;
   }
   if (one && method === "DELETE") {
-    await stopPreview(one[1]);
-    removeConversation(store, live, one[1]);
+    await discardConversation(store, live, one[1], dataDir);
     res.writeHead(204);
     res.end();
     return true;

@@ -3,7 +3,7 @@ import { FakeAgent } from "./agent.js";
 import { loadConfig } from "./config.js";
 import { CursorAgent } from "./cursor-agent.js";
 import { startServer } from "./http.js";
-import { stopAllPreviews } from "./preview.js";
+import { release } from "./lifecycle.js";
 import { liveMergeGateway } from "./publish.js";
 
 const config = loadConfig();
@@ -12,13 +12,7 @@ const agent = config.cursorApiKey
   ? new CursorAgent({ apiKey: config.cursorApiKey, modelId: config.modelId })
   : new FakeAgent();
 const shutdown = () => {
-  void stopAllPreviews().finally(() => {
-    if (agent instanceof CursorAgent) {
-      void agent.close().finally(() => process.exit(0));
-      return;
-    }
-    process.exit(0);
-  });
+  void release(agent).finally(() => process.exit(0));
 };
 process.once("SIGINT", shutdown);
 process.once("SIGTERM", shutdown);

@@ -97,6 +97,7 @@ export function remoteWithToken(provider: Provider, repoUrl: string, token: stri
   return url.href;
 }
 
+/** 组装创建 GitHub 拉取请求的请求。 */
 function githubCreate(input: MergeRequestInput): HostRequest {
   const repo = githubRepo(input.repoUrl);
   return {
@@ -107,6 +108,7 @@ function githubCreate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 组装更新已有 GitHub 拉取请求标题和描述的请求。 */
 function githubUpdate(input: MergeRequestInput): HostRequest {
   const repo = githubRepo(input.repoUrl);
   const number = requestNumber(input.mrUrl, "pull");
@@ -118,6 +120,7 @@ function githubUpdate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 组装创建 GitLab 合并请求的请求。 */
 function gitlabCreate(input: MergeRequestInput): HostRequest {
   const repo = gitlabRepo(input.repoUrl);
   return {
@@ -133,6 +136,7 @@ function gitlabCreate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 组装更新已有 GitLab 合并请求标题和描述的请求。 */
 function gitlabUpdate(input: MergeRequestInput): HostRequest {
   const repo = gitlabRepo(input.repoUrl);
   const number = requestNumber(input.mrUrl, "merge_requests");
@@ -144,6 +148,7 @@ function gitlabUpdate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 组装创建 Azure DevOps 拉取请求的请求。 */
 function azureCreate(input: MergeRequestInput): HostRequest {
   const repo = azureRepo(input.repoUrl);
   return {
@@ -159,6 +164,7 @@ function azureCreate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 组装更新已有 Azure DevOps 拉取请求标题和描述的请求。 */
 function azureUpdate(input: MergeRequestInput): HostRequest {
   const repo = azureRepo(input.repoUrl);
   const number = requestNumber(input.mrUrl, "pullrequest");
@@ -170,6 +176,7 @@ function azureUpdate(input: MergeRequestInput): HostRequest {
   };
 }
 
+/** 从仓库地址取出 GitHub 的接口根路径、所有者和仓库名。 */
 function githubRepo(repoUrl: string): { api: string; owner: string; name: string } {
   const url = parseHttp(repoUrl, "GitHub");
   const parts = pathParts(url);
@@ -178,6 +185,7 @@ function githubRepo(repoUrl: string): { api: string; owner: string; name: string
   return { api, owner: encodeURIComponent(parts[0]), name: encodeURIComponent(parts[1]) };
 }
 
+/** 从仓库地址取出 GitLab 的接口根路径和项目路径。 */
 function gitlabRepo(repoUrl: string): { api: string; project: string } {
   const url = parseHttp(repoUrl, "GitLab");
   const parts = pathParts(url);
@@ -185,6 +193,7 @@ function gitlabRepo(repoUrl: string): { api: string; project: string } {
   return { api: `${url.origin}/api/v4`, project: encodeURIComponent(parts.join("/")) };
 }
 
+/** 从仓库地址取出 Azure DevOps 的接口地址和网页地址。 */
 function azureRepo(repoUrl: string): { api: string; web: string } {
   const url = parseHttp(repoUrl, "Azure DevOps");
   const parts = pathParts(url);
@@ -211,6 +220,7 @@ function azureRepo(repoUrl: string): { api: string; web: string } {
   throw new HostError("仓库地址无法对应到 Azure DevOps 仓库");
 }
 
+/** 从 Azure DevOps 的响应里取出合并请求的网页地址。 */
 function readAzureUrl(body: unknown, input: MergeRequestInput): string {
   const id = body && typeof body === "object" ? (body as { pullRequestId?: unknown }).pullRequestId : undefined;
   if (typeof id !== "number") {
@@ -220,6 +230,7 @@ function readAzureUrl(body: unknown, input: MergeRequestInput): string {
   return `${azureRepo(input.repoUrl).web}/pullrequest/${id}`;
 }
 
+/** 把仓库地址解析成 http(s) 地址。无法解析时说明是哪一种托管。 */
 function parseHttp(repoUrl: string, name: string): URL {
   let url: URL;
   try {
@@ -233,6 +244,7 @@ function parseHttp(repoUrl: string, name: string): URL {
   return url;
 }
 
+/** 拆开地址路径，去掉空段，并去掉末尾的 .git。 */
 function pathParts(url: URL): string[] {
   return url.pathname
     .split("/")
@@ -247,6 +259,7 @@ function pathParts(url: URL): string[] {
     .map((part, index, all) => (index === all.length - 1 ? part.replace(/\.git$/, "") : part));
 }
 
+/** GitHub 接口使用的令牌和响应格式。 */
 function githubHeaders(token: string): Record<string, string> {
   return {
     authorization: `Bearer ${token}`,
@@ -254,20 +267,24 @@ function githubHeaders(token: string): Record<string, string> {
   };
 }
 
+/** Azure DevOps 接口使用的基本认证头。 */
 function azureHeaders(token: string): Record<string, string> {
   return { authorization: `Basic ${Buffer.from(`:${token}`).toString("base64")}` };
 }
 
+/** 把分支名收成 git 引用。以 refs/ 开头的名字直接使用。 */
 function fullRef(name: string): string {
   return name.startsWith("refs/") ? name : `refs/heads/${name}`;
 }
 
+/** 从合并请求地址里取出编号。marker 是地址中的路径段，例如 pull。 */
 function requestNumber(mrUrl: string | null, marker: string): string {
   const match = mrUrl ? new RegExp(`/${marker}/(\\d+)`).exec(mrUrl) : null;
   if (!match) throw new HostError("合并请求地址无法识别");
   return match[1];
 }
 
+/** 从响应对象里读取指定字段的非空字符串。 */
 function readField(body: unknown, key: string): string {
   if (!body || typeof body !== "object") throw new HostError("代码托管没有返回合并请求地址");
   const value = (body as Record<string, unknown>)[key];
@@ -275,6 +292,7 @@ function readField(body: unknown, key: string): string {
   return value;
 }
 
+/** 从失败响应里取出一段可读说明，过长时截断。 */
 function errorText(body: unknown, status: number): string {
   if (body && typeof body === "object" && "message" in body) {
     const message = (body as { message: unknown }).message;
@@ -283,6 +301,7 @@ function errorText(body: unknown, status: number): string {
   return `HTTP ${status}`;
 }
 
+/** 按托管返回尚未配置令牌的说明。 */
 function missingToken(provider: Provider): string {
   if (provider === "github") return "没有配置 GitHub 令牌";
   if (provider === "gitlab") return "没有配置 GitLab 令牌";
